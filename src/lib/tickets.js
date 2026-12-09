@@ -240,12 +240,8 @@ export async function recordSale({
     createdAt: Timestamp.fromDate(now)
   })
 
-  // Best-effort: keep the devotee directory up to date so future lookups
-  // by phone number find this person. Never let a directory hiccup block
-  // the actual ticket/receipt, which is the important part.
-  if (phone && phone.trim() && name && name.trim()) {
-    upsertDevotee({ phone, name, nakshatra, address: donorAddress }).catch(() => {})
-  }
+  // The devotee directory is no longer updated automatically. The admin adds
+  // names at the end of the day from Devotee Directory > End-of-day review.
 
   return { id: docRef.id, receiptNo, createdAt: now }
 }
