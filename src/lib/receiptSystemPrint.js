@@ -31,6 +31,8 @@ function buildReceiptBodyHtml(fields) {
   row('Date', 'தேதி', fields.dateStr)
   row('Time', 'நேரம்', fields.timeStr)
   if (!isDonation) row('Operator', 'நடத்துபவர்', fields.operator)
+  if (!isDonation && Number(fields.quantity) > 1)
+    row('Qty', 'எண்ணிக்கை', `${fields.quantity} × ${formatMoney(fields.unitPrice)}`)
 
   if (isDonation) {
     row('Donor', 'நன்கொடையாளர்', fields.name)

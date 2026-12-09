@@ -135,6 +135,9 @@ async function renderReceiptCanvas(fields, widthDots) {
     left(`Date / தேதி: ${fields.dateStr}`, label, 28)
     left(`Time / நேரம்: ${fields.timeStr}`, label, 28)
     left(`Operator / நடத்துபவர்: ${fields.operator}`, label, 28)
+    if (Number(fields.quantity) > 1) {
+      left(`Qty / எண்ணிக்கை: ${fields.quantity} × ${formatMoney(fields.unitPrice)}`, ticketBold.replace('30px', '26px'), 34)
+    }
     divider()
 
     center(formatMoney(fields.price), priceFont, 56)
@@ -195,6 +198,8 @@ export async function buildBilingualTicketReceipt({
   ticketNameTamil,
   kind = 'puja',
   price,
+  quantity = 1,
+  unitPrice,
   receiptNo,
   dateStr,
   timeStr,
@@ -214,6 +219,8 @@ export async function buildBilingualTicketReceipt({
       ticketNameTamil,
       kind,
       price,
+      quantity,
+      unitPrice,
       receiptNo,
       dateStr,
       timeStr,

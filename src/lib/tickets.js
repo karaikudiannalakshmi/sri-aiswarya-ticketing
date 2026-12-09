@@ -206,12 +206,20 @@ function dateKeyFor(d) {
   return `${yyyy}${mm}${dd}`
 }
 
+// Only the most-used tickets can be issued in multiples on one receipt.
+export function allowsQuantity(ticket) {
+  const n = String(ticket?.name || '').trim().toLowerCase()
+  return ticket?.kind !== 'donation' && (n === 'archanai receipt' || n.startsWith('ghee lamp'))
+}
+
 export async function recordSale({
   ticketTypeId,
   ticketName,
   ticketNameTamil,
   kind = 'puja',
   price,
+  quantity = 1,
+  unitPrice,
   operator,
   name,
   nakshatra,
@@ -229,6 +237,8 @@ export async function recordSale({
     ticketNameTamil: ticketNameTamil || '',
     kind,
     price,
+    quantity: Number(quantity) || 1,
+    unitPrice: Number(unitPrice ?? price),
     operator: operator || 'Unknown',
     name: name || '',
     nakshatra: nakshatra || '',

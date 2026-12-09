@@ -16,6 +16,7 @@ export function exportSalesToExcel(sales, { filename = 'report.xlsx', title = 'R
       Nakshatra: s.nakshatra || '',
       Phone: s.phone || '',
       'Donor Address': s.donorAddress || '',
+      Quantity: Number(s.quantity || 1),
       'Amount (LKR)': Number(s.price || 0),
       Operator: s.operator || '',
       Printed: s.printed ? 'Yes' : 'No'
@@ -64,7 +65,7 @@ export function exportSalesToExcel(sales, { filename = 'report.xlsx', title = 'R
   for (const s of sales) {
     const key = s.ticketNameTamil || s.ticketName || 'Unknown'
     if (!byType[key]) byType[key] = { count: 0, total: 0 }
-    byType[key].count += 1
+    byType[key].count += Number(s.quantity || 1)
     byType[key].total += Number(s.price || 0)
   }
   const summaryRows = Object.entries(byType)
