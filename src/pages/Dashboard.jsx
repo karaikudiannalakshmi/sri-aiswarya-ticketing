@@ -14,10 +14,10 @@ function summarize(sales) {
   for (const s of sales) {
     const key = s.ticketNameTamil || s.ticketName
     if (!byTicket[key]) byTicket[key] = { count: 0, total: 0 }
-    byTicket[key].count += 1
+    byTicket[key].count += Number(s.quantity || 1)
     byTicket[key].total += Number(s.price || 0)
   }
-  return { total, count: sales.length, byTicket }
+  return { total, count: sales.reduce((n, s) => n + Number(s.quantity || 1), 0), byTicket }
 }
 
 function toInputDate(d) {

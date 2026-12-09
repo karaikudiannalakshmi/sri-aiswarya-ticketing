@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fetchTicketTypes, recordSale, markSalePrinted, lookupDevoteesByPhone } from '../lib/tickets'
+import { fetchTicketTypes, allowsQuantity, recordSale, markSalePrinted, lookupDevoteesByPhone } from '../lib/tickets'
 import {
   connect as connectPrinter,
   disconnect as disconnectPrinter,
@@ -26,6 +26,7 @@ export default function TicketIssue() {
   const [nameSource, setNameSource] = useState(null) // null | 'match' | 'new'
   const [donorAddress, setDonorAddress] = useState('')
   const [donationAmount, setDonationAmount] = useState('')
+  const [quantity, setQuantity] = useState(1)
   const [quickCode, setQuickCode] = useState('')
   const [showBrowseAll, setShowBrowseAll] = useState(false)
   const [printerName, setPrinterName] = useState(null)
@@ -87,6 +88,7 @@ export default function TicketIssue() {
     setPhone('')
     setPhoneMatches([])
     setNameSource(null)
+    setQuantity(1)
     setDonorAddress('')
     setDonationAmount(ticket.kind === 'donation' ? String(ticket.price) : '')
   }
@@ -172,7 +174,8 @@ export default function TicketIssue() {
       setMessage("Enter the donor's address first.")
       return
     }
-    const finalAmount = isDonation ? Number(donationAmount) : selected.price
+    const qty = allowsQuantity(selected) ? Math.max(1, Math.min(99, Number(quantity) || 1)) : 1
+    const finalAmount = isDonation ? Number(donationAmount) : selected.price * qty
     if (isDonation && (!finalAmount || finalAmount <= 0)) {
       setMessage('Enter a valid donation amount.')
       return
@@ -186,6 +189,8 @@ export default function TicketIssue() {
         ticketNameTamil: selected.nameTamil,
         kind: selected.kind || 'puja',
         price: finalAmount,
+        quantity: qty,
+        unitPrice: isDonation ? finalAmount : selected.price,
         operator: operator.trim(),
         name: name.trim(),
         nakshatra: !isDonation ? nakshatra.trim() : '',
@@ -195,6 +200,8 @@ export default function TicketIssue() {
       setLastSale({
         ...sale,
         ticket: { ...selected, price: finalAmount },
+        quantity: qty,
+        unitPrice: isDonation ? finalAmount : selected.price,
         name: name.trim(),
         nakshatra: nakshatra.trim(),
         phone: phone.trim(),
@@ -214,6 +221,8 @@ export default function TicketIssue() {
       ticketNameTamil: sale.ticket.nameTamil,
       kind: sale.ticket.kind || 'puja',
       price: sale.ticket.price,
+      quantity: sale.quantity || 1,
+      unitPrice: sale.unitPrice || sale.ticket.price,
       receiptNo: sale.receiptNo,
       dateStr: sale.createdAt.toLocaleDateString(),
       timeStr: sale.createdAt.toLocaleTimeString(),
@@ -473,6 +482,36 @@ export default function TicketIssue() {
                 rows={2}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 resize-none"
               />
+            )}
+            {allowsQuantity(selected) && (
+              <div className="flex items-center gap-3">
+                <span className="text-sm text-gray-500">Quantity / எண்ணிக்கை</span>
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.max(1, Number(q) - 1))}
+                  className="w-10 h-10 rounded-lg border border-gray-300 text-xl font-bold"
+                >
+                  -
+                </button>
+                <input
+                  type="number"
+                  min="1"
+                  max="99"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  className="w-16 text-center border border-gray-300 rounded-lg px-2 py-2 text-lg font-semibold"
+                />
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.min(99, Number(q) + 1))}
+                  className="w-10 h-10 rounded-lg border border-gray-300 text-xl font-bold"
+                >
+                  +
+                </button>
+                <span className="text-sm font-semibold text-temple-maroon">
+                  = {formatCurrency(selected.price * (Math.max(1, Number(quantity) || 1)))}
+                </span>
+              </div>
             )}
             {isDonation && (
               <div className="flex items-center gap-2">
