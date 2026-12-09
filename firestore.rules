@@ -40,7 +40,7 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow create: if isSignedIn();
       allow update: if isSignedIn();
-      allow delete: if false;
+      allow delete: if isAdmin(); // TEMPORARY: set back to false after clearing trial data
     }
 
     match /devotees/{phone} {
