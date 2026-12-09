@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
-import { upsertDevotee } from '../lib/tickets'
+import { upsertDevotee, lookupDevoteesByPhone, fetchSalesBetween, startOfDay, endOfDay } from '../lib/tickets'
 
 // Splits a phone cell that may contain more than one number, separated by
 // '&', '/', or ',' (as seen in real directory exports) - and strips the
@@ -49,6 +49,95 @@ export default function DevoteeDirectory() {
   const [message, setMessage] = useState('')
   const [log, setLog] = useState([])
   const fileInputRef = useRef(null)
+
+  // --- Add one devotee by hand ---
+  const [form, setForm] = useState({ phone: '', name: '', nakshatra: '', address: '' })
+  const [formMsg, setFormMsg] = useState('')
+
+  async function handleAddOne() {
+    if (!form.phone.trim() || !form.name.trim()) {
+      setFormMsg('Phone number and name are both required.')
+      return
+    }
+    try {
+      await upsertDevotee(form)
+      setFormMsg(`Saved ${form.name.trim()}.`)
+      setForm({ phone: '', name: '', nakshatra: '', address: '' })
+    } catch (e) {
+      setFormMsg('Error: ' + e.message)
+    }
+  }
+
+  // --- End-of-day review: people who bought tickets but are not in the directory ---
+  const [reviewDate, setReviewDate] = useState(() => {
+    const d = new Date()
+    const pad = (n) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  })
+  const [candidates, setCandidates] = useState(null)
+  const [ticked, setTicked] = useState({})
+  const [reviewMsg, setReviewMsg] = useState('')
+  const [reviewBusy, setReviewBusy] = useState(false)
+
+  async function handleFindMissing() {
+    setReviewBusy(true)
+    setReviewMsg('')
+    try {
+      const [y, m, d] = reviewDate.split('-').map(Number)
+      const day = new Date(y, m - 1, d)
+      const sales = await fetchSalesBetween(startOfDay(day), endOfDay(day))
+      const seen = new Map()
+      for (const sale of sales) {
+        const digits = String(sale.phone || '').replace(/\D/g, '')
+        const nm = String(sale.name || '').trim()
+        if (!digits || !nm) continue
+        const key = digits + '|' + nm.toLowerCase()
+        if (!seen.has(key)) {
+          seen.set(key, {
+            key,
+            phone: sale.phone,
+            digits,
+            name: nm,
+            nakshatra: sale.nakshatra || '',
+            address: sale.donorAddress || ''
+          })
+        }
+      }
+      const missing = []
+      for (const c of seen.values()) {
+        const entries = await lookupDevoteesByPhone(c.digits)
+        if (!entries.some((e) => e.name.toLowerCase() === c.name.toLowerCase())) missing.push(c)
+      }
+      setCandidates(missing)
+      const t = {}
+      missing.forEach((c) => (t[c.key] = true))
+      setTicked(t)
+      setReviewMsg(
+        missing.length
+          ? `${missing.length} names not in the directory. Untick any you do not want to add.`
+          : 'Everyone with a phone number on this date is already in the directory.'
+      )
+    } catch (e) {
+      setReviewMsg('Error: ' + e.message)
+    } finally {
+      setReviewBusy(false)
+    }
+  }
+
+  async function handleAddTicked() {
+    const chosen = (candidates || []).filter((c) => ticked[c.key])
+    if (!chosen.length) return
+    setReviewBusy(true)
+    try {
+      for (const c of chosen) await upsertDevotee(c)
+      setReviewMsg(`Added ${chosen.length} to the directory.`)
+      setCandidates(null)
+    } catch (e) {
+      setReviewMsg('Error: ' + e.message)
+    } finally {
+      setReviewBusy(false)
+    }
+  }
 
   async function handleFileImport(e) {
     const file = e.target.files?.[0]
@@ -185,6 +274,98 @@ export default function DevoteeDirectory() {
                 <li key={i}>{l}</li>
               ))}
             </ul>
+          )}
+        </div>
+
+        <div className="bg-white rounded-2xl shadow p-6 mt-6">
+          <h2 className="font-semibold text-gray-700 mb-3">Add a devotee</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <input
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              placeholder="Phone number"
+              inputMode="tel"
+              className="border rounded-lg px-3 py-2"
+            />
+            <input
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="Name"
+              className="border rounded-lg px-3 py-2"
+            />
+            <input
+              value={form.nakshatra}
+              onChange={(e) => setForm({ ...form, nakshatra: e.target.value })}
+              placeholder="Nakshatra (optional)"
+              className="border rounded-lg px-3 py-2"
+            />
+            <input
+              value={form.address}
+              onChange={(e) => setForm({ ...form, address: e.target.value })}
+              placeholder="Address (optional)"
+              className="border rounded-lg px-3 py-2"
+            />
+          </div>
+          <button
+            onClick={handleAddOne}
+            className="mt-3 text-sm bg-temple-maroon text-white rounded-lg px-4 py-2 font-medium"
+          >
+            Save to directory
+          </button>
+          {formMsg && <p className="text-sm text-gray-700 mt-3">{formMsg}</p>}
+        </div>
+
+        <div className="bg-white rounded-2xl shadow p-6 mt-6">
+          <h2 className="font-semibold text-gray-700 mb-1">End-of-day review</h2>
+          <p className="text-xs text-gray-400 mb-3">
+            Shows people who bought tickets on the chosen day but are not yet in the directory.
+            Tick the ones to add. Nobody is added automatically.
+          </p>
+          <div className="flex flex-wrap gap-3 items-center">
+            <input
+              type="date"
+              value={reviewDate}
+              onChange={(e) => {
+                setReviewDate(e.target.value)
+                setCandidates(null)
+              }}
+              className="border rounded-lg px-3 py-2"
+            />
+            <button
+              onClick={handleFindMissing}
+              disabled={reviewBusy}
+              className="text-sm text-temple-maroon font-medium border border-temple-maroon rounded-lg px-4 py-2"
+            >
+              Find names not in directory
+            </button>
+          </div>
+          {reviewMsg && <p className="text-sm text-gray-700 mt-3">{reviewMsg}</p>}
+          {candidates && candidates.length > 0 && (
+            <>
+              <div className="divide-y border rounded-xl mt-3">
+                {candidates.map((c) => (
+                  <label key={c.key} className="flex items-start gap-3 p-3 text-sm cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={!!ticked[c.key]}
+                      onChange={(e) => setTicked({ ...ticked, [c.key]: e.target.checked })}
+                      className="mt-1"
+                    />
+                    <span>
+                      <b>{c.name}</b> · {c.phone}
+                      {c.nakshatra ? ` · ${c.nakshatra}` : ''}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <button
+                onClick={handleAddTicked}
+                disabled={reviewBusy}
+                className="mt-3 text-sm bg-temple-maroon text-white rounded-lg px-4 py-2 font-medium"
+              >
+                Add {Object.values(ticked).filter(Boolean).length} ticked to directory
+              </button>
+            </>
           )}
         </div>
       </div>
