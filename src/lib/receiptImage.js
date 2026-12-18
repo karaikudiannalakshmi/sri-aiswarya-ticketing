@@ -1,4 +1,4 @@
-const DEFAULT_WIDTH_DOTS = 576 // 384 = common 58mm printer, 576 = 80mm printer
+const DEFAULT_WIDTH_DOTS = 480 // 384 = 58mm printer, 576 = full 80mm; 480 fits the temple's slim 80mm roll
 const FONT_STACK = '"Noto Sans Tamil", sans-serif'
 const DEFAULT_TEMPLE_ADDRESS = 'கம்பன் கோட்டம், இல. 11, இராமகிருஷ்ண தோட்டம், கொழும்பு-06'
 
@@ -233,7 +233,7 @@ export async function buildBilingualTicketReceipt({
     widthDots
   )
   const imageBytes = canvasToRasterBytes(canvas)
-  const init = new Uint8Array([0x1b, 0x40])
+  const init = new Uint8Array([0x1b, 0x40, 0x1b, 0x61, 0x01]) // reset, centre-align
   const feedAndCut = new Uint8Array([0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x01])
 
   const combined = new Uint8Array(init.length + imageBytes.length + feedAndCut.length)
