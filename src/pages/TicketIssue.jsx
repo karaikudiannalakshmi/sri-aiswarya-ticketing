@@ -7,7 +7,8 @@ import {
   availableTransports,
   getTransport,
   printBytes,
-  getPaperWidthDots
+  getPaperWidthDots,
+  setPaperWidthDots
 } from '../lib/printer'
 import { buildBilingualTicketReceipt } from '../lib/receiptImage'
 import { printReceiptViaSystemDialog } from '../lib/receiptSystemPrint'
@@ -30,6 +31,7 @@ export default function TicketIssue() {
   const [quickCode, setQuickCode] = useState('')
   const [showBrowseAll, setShowBrowseAll] = useState(false)
   const [printerName, setPrinterName] = useState(null)
+  const [paperWidth, setPaperWidth] = useState(getPaperWidthDots())
   const [transports] = useState(availableTransports())
   const [busy, setBusy] = useState(false)
   const [lastSale, setLastSale] = useState(null)
@@ -320,6 +322,26 @@ export default function TicketIssue() {
               </button>
             </div>
           )}
+          <div className="flex items-center gap-2 mt-2 pt-2 border-t border-gray-100">
+            <span className="text-xs text-gray-500">Receipt width</span>
+            <select
+              value={paperWidth}
+              onChange={(e) => {
+                setPaperWidth(Number(e.target.value))
+                setPaperWidthDots(Number(e.target.value))
+              }}
+              className="text-xs border border-gray-300 rounded px-2 py-1 bg-white"
+            >
+              <option value={576}>576 (full 80mm)</option>
+              <option value={528}>528</option>
+              <option value={512}>512</option>
+              <option value={480}>480 (default)</option>
+              <option value={448}>448</option>
+              <option value={416}>416</option>
+              <option value={384}>384 (58mm)</option>
+            </select>
+            <span className="text-xs text-gray-400">Lower it if the right edge is cut off</span>
+          </div>
         </div>
         {transports.length === 0 && (
           <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
